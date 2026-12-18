@@ -128,6 +128,118 @@ namespace SistemaReservasHotel.Controllers
             return View(resultado);
         }
 
+        // GET: Reserva/Calendario
+        public async Task<IActionResult> Calendario(
+            int? mes,
+            int? anio,
+            int? habitacionId)
+        {
+            int mesSeleccionado = mes ?? DateTime.Today.Month;
+            int anioSeleccionado = anio ?? DateTime.Today.Year;
+
+            if (mesSeleccionado < 1 || mesSeleccionado > 12 ||
+                anioSeleccionado < 2000 || anioSeleccionado > 2100)
+            {
+                return BadRequest("El mes o el año seleccionado no son válidos.");
+            }
+
+            DateTime primerDiaMes = new DateTime(
+                anioSeleccionado, mesSeleccionado, 1);
+
+            // El calendario comienza los lunes y muestra seis semanas.
+            int diasAntes = ((int)primerDiaMes.DayOfWeek + 6) % 7;
+            DateTime fechaInicio = primerDiaMes.AddDays(-diasAntes);
+            DateTime fechaFin = fechaInicio.AddDays(42);
+
+            var habitaciones = await _context.Habitaciones
+                .Include(h => h.TipoHabitacion)
+                .OrderBy(h => h.Numero)
+                .ToListAsync();
+
+            var consulta = _context.Reservas
+                .Include(r => r.Habitacion)
+                    .ThenInclude(h => h!.TipoHabitacion)
+                .Include(r => r.EstadoReserva)
+                .Include(r => r.Usuario)
+                .Where(r =>
+                    r.FechaIngreso < fechaFin &&
+                    r.FechaSalida > fechaInicio &&
+                    (r.EstadoReservaId == 1 ||
+                     r.EstadoReservaId == 2 ||
+                     r.EstadoReservaId == 4));
+
+            // El cliente solamente puede consultar sus propias reservas.
+            if (!User.IsInRole("Administrador"))
+            {
+                var usuarioId = User.FindFirstValue(
+                    ClaimTypes.NameIdentifier);
+
+                consulta = consulta.Where(r => r.UsuarioId == usuarioId);
+            }
+
+            if (habitacionId.HasValue)
+            {
+                consulta = consulta.Where(
+                    r => r.HabitacionId == habitacionId.Value);
+            }
+
+            var reservas = await consulta
+                .OrderBy(r => r.FechaIngreso)
+                .ToListAsync();
+
+            var modelo = new CalendarioViewModel
+            {
+                MesActual = primerDiaMes,
+                HabitacionId = habitacionId,
+                Habitaciones = habitaciones.Select(h => new SelectListItem
+                {
+                    Value = h.Id.ToString(),
+                    Text = h.Numero + " - " +
+                           (h.TipoHabitacion != null
+                               ? h.TipoHabitacion.Nombre
+                               : "Sin categoría")
+                }).ToList()
+            };
+
+            for (int i = 0; i < 42; i++)
+            {
+                DateTime fecha = fechaInicio.AddDays(i);
+
+                var dia = new CalendarioDiaViewModel
+                {
+                    Fecha = fecha,
+                    EsDelMesActual = fecha.Month == mesSeleccionado
+                                     && fecha.Year == anioSeleccionado
+                };
+
+                dia.Reservas = reservas
+                    .Where(r =>
+                        fecha.Date >= r.FechaIngreso.Date &&
+                        fecha.Date <= r.FechaSalida.Date)
+                    .Select(r => new CalendarioReservaViewModel
+                    {
+                        ReservaId = r.Id,
+                        Alojamiento = r.Habitacion != null
+                            ? r.Habitacion.Numero
+                            : "Sin alojamiento",
+                        Huesped = r.Usuario != null
+                            ? r.Usuario.Email ?? "Sin datos"
+                            : "Sin datos",
+                        FechaIngreso = r.FechaIngreso,
+                        FechaSalida = r.FechaSalida,
+                        Estado = r.EstadoReserva != null
+                            ? r.EstadoReserva.Nombre
+                            : "Sin estado",
+                        EstadoReservaId = r.EstadoReservaId
+                    })
+                    .ToList();
+
+                modelo.Dias.Add(dia);
+            }
+
+            return View(modelo);
+        }
+
         // GET: Reserva/Details/5
         public async Task<IActionResult> Details(int? id)
         {

@@ -1,0 +1,344 @@
+@model SistemaReservasHotel.ViewModels.CalendarioViewModel
+
+@{
+    ViewData["Title"] = "Calendario de reservas";
+
+    var mesAnterior = Model.MesActual.AddMonths(-1);
+    var mesSiguiente = Model.MesActual.AddMonths(1);
+
+    string[] nombresDias =
+    {
+        "Lunes", "Martes", "Miércoles", "Jueves",
+        "Viernes", "Sábado", "Domingo"
+    };
+}
+
+<style>
+    .calendario-contenedor {
+        background: #fffaf6;
+        padding: 25px;
+        border-radius: 14px;
+    }
+
+    .calendario-titulo {
+        color: #343434;
+        font-weight: 700;
+    }
+
+    .calendario-navegacion {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 20px 0;
+    }
+
+    .calendario-navegacion h3 {
+        text-transform: capitalize;
+        margin: 0;
+        font-weight: 700;
+    }
+
+    .btn-calendario {
+        background: #f47b20;
+        color: white;
+        border: none;
+        border-radius: 8px;
+        padding: 9px 16px;
+        text-decoration: none;
+    }
+
+    .btn-calendario:hover {
+        background: #d96312;
+        color: white;
+    }
+
+    .calendario-grid {
+        display: grid;
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+        gap: 5px;
+    }
+
+    .calendario-encabezado {
+        background: #f47b20;
+        color: white;
+        text-align: center;
+        padding: 12px 3px;
+        border-radius: 6px;
+        font-weight: 600;
+    }
+
+    .calendario-dia {
+        min-height: 125px;
+        background: #e8f5e9;
+        border: 1px solid #c8e6c9;
+        border-radius: 7px;
+        padding: 8px;
+        overflow: hidden;
+    }
+
+    .calendario-dia.ocupado {
+        background: #ffebee;
+        border-color: #ef9a9a;
+    }
+
+    .calendario-dia.salida {
+        background: #fff3e0;
+        border-color: #ffcc80;
+    }
+
+    .calendario-dia.otro-mes {
+        opacity: .42;
+    }
+
+    .numero-dia {
+        font-weight: 700;
+        color: #343434;
+        margin-bottom: 7px;
+    }
+
+    .reserva-evento {
+        display: block;
+        background: #c62828;
+        color: white;
+        padding: 5px;
+        border-radius: 5px;
+        margin-bottom: 5px;
+        font-size: .75rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+    }
+
+    .reserva-evento:hover {
+        background: #9e1b1b;
+        color: white;
+    }
+
+    .reserva-evento.es-salida {
+        background: #ef8c18;
+    }
+
+    .reserva-evento.es-salida:hover {
+        background: #d96312;
+    }
+
+    .leyenda {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 18px;
+        margin-top: 20px;
+        font-size: .9rem;
+    }
+
+    .leyenda-item {
+        display: flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .leyenda-color {
+        width: 17px;
+        height: 17px;
+        border-radius: 4px;
+        border: 1px solid rgba(0,0,0,.1);
+    }
+
+    .leyenda-disponible { background: #e8f5e9; }
+    .leyenda-ocupado { background: #ffebee; }
+    .leyenda-salida { background: #fff3e0; }
+
+    @@media (max-width: 768px) {
+        .calendario-contenedor {
+            padding: 10px;
+        }
+
+        .calendario-dia {
+            min-height: 85px;
+            padding: 4px;
+        }
+
+        .calendario-encabezado {
+            font-size: .7rem;
+            padding: 8px 1px;
+        }
+
+        .reserva-evento {
+            font-size: .62rem;
+            padding: 3px;
+        }
+
+        .calendario-navegacion h3 {
+            font-size: 1.1rem;
+        }
+    }
+</style>
+
+<div class="container-fluid mt-4 mb-5">
+    <div class="calendario-contenedor">
+
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h2 class="calendario-titulo">
+                    <i class="bi bi-calendar3"></i> Calendario de reservas
+                </h2>
+                <p class="text-muted mb-0">
+                    Consultá las fechas ocupadas y las próximas estadías.
+                </p>
+            </div>
+
+            <a asp-action="Index" class="btn btn-outline-secondary">
+                <i class="bi bi-list-ul"></i> Ver listado
+            </a>
+        </div>
+
+        <form asp-action="Calendario" method="get"
+              class="row align-items-end g-3 mt-3">
+
+            <input type="hidden" name="mes" value="@Model.MesActual.Month" />
+            <input type="hidden" name="anio" value="@Model.MesActual.Year" />
+
+            <div class="col-md-5">
+                <label class="form-label fw-semibold">
+                    Filtrar por alojamiento
+                </label>
+
+                <select name="habitacionId" class="form-select">
+                    <option value="">Todos los alojamientos</option>
+
+                    @foreach (var habitacion in Model.Habitaciones)
+                    {
+                        if (Model.HabitacionId?.ToString() == habitacion.Value)
+                        {
+                            <option value="@habitacion.Value" selected>
+                                @habitacion.Text
+                            </option>
+                        }
+                        else
+                        {
+                            <option value="@habitacion.Value">
+                                @habitacion.Text
+                            </option>
+                        }
+                    }
+                </select>
+            </div>
+
+            <div class="col-md-auto">
+                <button type="submit" class="btn-calendario">
+                    <i class="bi bi-funnel"></i> Aplicar filtro
+                </button>
+            </div>
+        </form>
+
+        <div class="calendario-navegacion">
+            <a asp-action="Calendario"
+               asp-route-mes="@mesAnterior.Month"
+               asp-route-anio="@mesAnterior.Year"
+               asp-route-habitacionId="@Model.HabitacionId"
+               class="btn-calendario">
+                <i class="bi bi-chevron-left"></i>
+                <span class="d-none d-sm-inline">Anterior</span>
+            </a>
+
+            <h3>
+                @Model.MesActual.ToString("MMMM yyyy",
+                    new System.Globalization.CultureInfo("es-AR"))
+            </h3>
+
+            <a asp-action="Calendario"
+               asp-route-mes="@mesSiguiente.Month"
+               asp-route-anio="@mesSiguiente.Year"
+               asp-route-habitacionId="@Model.HabitacionId"
+               class="btn-calendario">
+                <span class="d-none d-sm-inline">Siguiente</span>
+                <i class="bi bi-chevron-right"></i>
+            </a>
+        </div>
+
+        <div class="calendario-grid">
+
+            @foreach (var nombreDia in nombresDias)
+            {
+                <div class="calendario-encabezado">
+                    @nombreDia
+                </div>
+            }
+
+            @foreach (var dia in Model.Dias)
+            {
+                var tieneOcupacion = dia.Reservas.Any(r =>
+                    dia.Fecha.Date >= r.FechaIngreso.Date &&
+                    dia.Fecha.Date < r.FechaSalida.Date);
+
+                var tieneSalida = dia.Reservas.Any(r =>
+                    dia.Fecha.Date == r.FechaSalida.Date);
+
+                string claseDia = tieneOcupacion
+                    ? "ocupado"
+                    : tieneSalida
+                        ? "salida"
+                        : "";
+
+                if (!dia.EsDelMesActual)
+                {
+                    claseDia += " otro-mes";
+                }
+
+                <div class="calendario-dia @claseDia">
+
+                    <div class="numero-dia">
+                        @dia.Fecha.Day
+                    </div>
+
+                    @foreach (var reserva in dia.Reservas)
+                    {
+                        bool esIngreso =
+                            dia.Fecha.Date == reserva.FechaIngreso.Date;
+
+                        bool esSalida =
+                            dia.Fecha.Date == reserva.FechaSalida.Date;
+
+                        string etiqueta = esIngreso
+                            ? "INGRESO"
+                            : esSalida
+                                ? "SALIDA"
+                                : "ESTADÍA";
+
+                        string claseEvento = esSalida && !esIngreso
+                            ? "reserva-evento es-salida"
+                            : "reserva-evento";
+
+                        <a asp-action="Details"
+                           asp-route-id="@reserva.ReservaId"
+                           class="@claseEvento"
+                           title="Reserva #@reserva.ReservaId - @reserva.Huesped">
+
+                            <strong>@etiqueta</strong><br />
+                            @reserva.Alojamiento<br />
+                            @reserva.Huesped
+                        </a>
+                    }
+                </div>
+            }
+
+        </div>
+
+        <div class="leyenda">
+            <div class="leyenda-item">
+                <span class="leyenda-color leyenda-disponible"></span>
+                Disponible
+            </div>
+
+            <div class="leyenda-item">
+                <span class="leyenda-color leyenda-ocupado"></span>
+                Ocupado
+            </div>
+
+            <div class="leyenda-item">
+                <span class="leyenda-color leyenda-salida"></span>
+                Salida
+            </div>
+        </div>
+
+    </div>
+</div>

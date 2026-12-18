@@ -39,12 +39,9 @@ builder.Services.AddControllersWithViews();
 
 var app = builder.Build();
 
-// Crear roles automáticamente
-using (var scope = app.Services.CreateScope())
-{
-    var services = scope.ServiceProvider;
-    await IdentitySeeder.Inicializar(services);
-}
+// Inicializador desactivado temporalmente.
+// Se utiliza la base de datos compartida con la demo.
+// No ejecutar IdentitySeeder durante las pruebas.
 
 // Configuración del entorno
 if (!app.Environment.IsDevelopment())
